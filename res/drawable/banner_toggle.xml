@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 320x180 TV launcher banner for the "Clock on/off" tile: small clock + switch -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp"
+    android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#1E1E22" android:pathData="M0,0h320v180h-320z"/>
+    <!-- clock -->
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="7" android:fillColor="#00000000"
+        android:pathData="M105,50a40,40 0,1 1,0 80a40,40 0,1 1,0 -80z"/>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="7" android:strokeLineCap="round"
+        android:fillColor="#00000000" android:pathData="M105,68v22l14,9"/>
+    <!-- switch -->
+    <path android:fillColor="#4C8DFF"
+        android:pathData="M190,68h50a22,22 0,0 1,0 44h-50a22,22 0,0 1,0 -44z"/>
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M240,74a16,16 0,1 1,0 32a16,16 0,1 1,0 -32z"/>
+</vector>

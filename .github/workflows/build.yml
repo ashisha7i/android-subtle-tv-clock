@@ -26,11 +26,14 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0" "platforms;android-34"
 
       - name: Build
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.${{ github.run_number }}
         run: ./build.sh
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SubtleClock
+          name: SubtleClock-1.${{ github.run_number }}
           path: SubtleClock.apk
 
       - name: Attach APK to release (tags only)

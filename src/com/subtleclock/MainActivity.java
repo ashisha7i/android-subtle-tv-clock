@@ -52,12 +52,12 @@ public class MainActivity extends Activity {
             view.setGravity(Gravity.CENTER_VERTICAL);
             view.setFocusable(true);
             view.setClickable(true);
-            view.setPadding(dp(22), 0, dp(22), 0);
+            view.setPadding(dp(18), 0, dp(18), 0);
             view.setBackground(rowBackground());
 
-            label = text(labelText, 19, false);
+            label = text(labelText, 17, false);
             label.setTextColor(colors(Color.rgb(20, 20, 24), Color.rgb(190, 190, 198)));
-            value = text("", 19, true);
+            value = text("", 17, true);
             value.setTextColor(colors(Color.rgb(20, 20, 24), Color.WHITE));
             value.setGravity(Gravity.END);
             view.addView(label, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -73,13 +73,15 @@ public class MainActivity extends Activity {
         root.setOrientation(LinearLayout.HORIZONTAL);
         root.setGravity(Gravity.CENTER);
         root.setBackgroundColor(Color.rgb(14, 14, 17));
-        root.setPadding(dp(56), dp(40), dp(56), dp(40));
+        // Stay inside the TV's safe area (~5% each side) and size columns by share, not fixed dp.
+        root.setPadding(dp(48), dp(27), dp(48), dp(27));
+        root.setBaselineAligned(false);
 
         // Left column: title, status and help for the highlighted row.
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
-        left.setPadding(0, 0, dp(48), 0);
-        TextView title = text("Subtle Clock", 34, true);
+        left.setPadding(0, 0, dp(32), 0);
+        TextView title = text("Subtle Clock", 30, true);
         title.setTextColor(Color.WHITE);
         left.addView(title);
         status = text("", 16, false);
@@ -90,11 +92,15 @@ public class MainActivity extends Activity {
         hint.setTextColor(Color.rgb(175, 175, 182));
         hint.setLineSpacing(0, 1.2f);
         left.addView(hint);
-        TextView keys = text("▲ ▼  choose     ◀ ▶  change     OK  select     Back  close", 14, false);
+        TextView keys = text("▲ ▼  choose     ◀ ▶  change\nOK  select     Back  close", 14, false);
         keys.setTextColor(Color.rgb(110, 110, 118));
-        keys.setPadding(0, dp(28), 0, 0);
+        keys.setPadding(0, dp(24), 0, 0);
         left.addView(keys);
-        root.addView(left, new LinearLayout.LayoutParams(dp(380), -2));
+        TextView version = text("Version " + versionName(), 13, false);
+        version.setTextColor(Color.rgb(90, 90, 98));
+        version.setPadding(0, dp(12), 0, 0);
+        left.addView(version);
+        root.addView(left, new LinearLayout.LayoutParams(0, -2, 4f));
 
         // Right column: the rows.
         LinearLayout list = new LinearLayout(this);
@@ -104,13 +110,13 @@ public class MainActivity extends Activity {
         rows[POSITION] = new Row(POSITION, "Position", "Which corner of the screen the clock sits in. Watch it move as you change this.");
         rows[SIZE] = new Row(SIZE, "Size", "How big the clock text is.");
         rows[OPACITY] = new Row(OPACITY, "Brightness", "How see-through the clock is. Lower is subtler.");
-        rows[SHORTCUT] = new Row(SHORTCUT, "Remote shortcut", "Pick a remote button. Holding it for about a second, in any app, shows or hides the clock.\n\nChoose one you rarely use, like a colored, number or Info button. A short press still does what it normally does.");
+        rows[SHORTCUT] = new Row(SHORTCUT, "Remote shortcut", "Hold a remote button for about a second, in any app, to show or hide the clock. A quick press still does what it normally does.\n\n◀ ▶ switches between \"Hold Back\" and off. Press OK to choose a different button.");
         rows[ACCESS] = new Row(ACCESS, "Turn on shortcut", "Android needs you to allow the shortcut once. Press OK, open \"Subtle Clock remote shortcut\" and switch it on.\n\nIf it's greyed out, run this from a computer:\nadb shell settings put secure enabled_accessibility_services com.subtleclock/.KeyService");
         rows[CLEAR] = new Row(CLEAR, "Remove shortcut", "Stop using a remote button for the clock.");
 
         for (int i = 0; i < COUNT; i++) {
             final Row r = rows[i];
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(58));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(50));
             p.bottomMargin = dp(8);
             list.addView(r.view, p);
             r.view.setOnClickListener(new View.OnClickListener() {
@@ -127,7 +133,7 @@ public class MainActivity extends Activity {
             });
             r.view.setOnFocusChangeListener(new View.OnFocusChangeListener() {
                 @Override public void onFocusChange(View v, boolean has) {
-                    v.animate().scaleX(has ? 1.03f : 1f).scaleY(has ? 1.03f : 1f).setDuration(120).start();
+                    v.animate().scaleX(has ? 1.02f : 1f).scaleY(has ? 1.02f : 1f).setDuration(120).start();
                     if (has && !learning) hint.setText(r.help);
                 }
             });
@@ -136,7 +142,7 @@ public class MainActivity extends Activity {
         scroll.setClipToPadding(false);
         scroll.setPadding(dp(12), dp(12), dp(12), dp(12));
         scroll.addView(list);
-        root.addView(scroll, new LinearLayout.LayoutParams(dp(540), -2));
+        root.addView(scroll, new LinearLayout.LayoutParams(0, -2, 6f));
 
         setContentView(root);
         refresh();
@@ -166,7 +172,7 @@ public class MainActivity extends Activity {
             case POSITION: Prefs.setCorner(this, wrap(Prefs.corner(this) + dir, Prefs.CORNERS.length)); ClockService.start(this); break;
             case SIZE:     Prefs.setSize(this, wrap(Prefs.size(this) + dir, Prefs.SIZES_SP.length)); ClockService.start(this); break;
             case OPACITY:  Prefs.setOpacity(this, wrap(Prefs.opacity(this) + dir, Prefs.OPACITY_PCT.length)); ClockService.start(this); break;
-            case SHORTCUT: if (ok) startLearning(); break;
+            case SHORTCUT: if (ok) startLearning(); else cycleShortcut(dir); break;
             case CLEAR:
                 if (ok) { Prefs.setShortcutKey(this, 0); rows[SHORTCUT].view.requestFocus(); }
                 break;
@@ -192,11 +198,11 @@ public class MainActivity extends Activity {
         rows[POSITION].value.setText("‹  " + Prefs.CORNERS[Prefs.corner(this)] + "  ›");
         rows[SIZE].value.setText("‹  " + Prefs.SIZE_NAMES[Prefs.size(this)] + "  ›");
         rows[OPACITY].value.setText("‹  " + Prefs.OPACITY_PCT[Prefs.opacity(this)] + "%  ›");
-        rows[SHORTCUT].value.setText(learning ? "Press a button…"
-                : key == 0 ? "Not set  ›" : "Hold " + keyName(key) + "  ›");
+        rows[SHORTCUT].value.setText(learning ? "Hold a button…"
+                : key == 0 ? "‹  Off  ›" : "‹  Hold " + keyName(key) + "  ›");
 
         if (!allowed) status.setText("One step left: allow the clock to appear on screen.");
-        else if (learning) status.setText("Press the remote button you want to use…\n(Back to cancel)");
+        else if (learning) status.setText("Hold the remote button you want to use…\n(tap Back to cancel)");
         else if (key != 0 && !shortcutOn) status.setText("Shortcut chosen. Turn it on below to finish.");
         else if (key != 0) status.setText("Hold " + keyName(key) + " in any app to show or hide the clock.");
         else status.setText(Prefs.enabled(this) ? "The clock is on. Press Back; it keeps running." : "The clock is off.");
@@ -209,28 +215,57 @@ public class MainActivity extends Activity {
 
     private void startLearning() {
         learning = true;
-        hint.setText("Press the button now. Good picks: a colored, number, Info or Guide button.\n\nThe arrows, OK, Back and volume can't be used.");
+        hint.setText("Now press and HOLD the button you want for about a second.\n\n"
+                + "Back works well: a quick press still goes back as usual, holding it toggles the clock.\n\n"
+                + "The arrows, OK, Home and volume can't be used. Tap Back quickly to cancel.");
     }
 
+    /** Left/Right on the shortcut row: Not set -> Hold Back -> (your custom button) -> ... */
+    private void cycleShortcut(int dir) {
+        int key = Prefs.shortcutKey(this);
+        int[] options = (key == 0 || key == KeyEvent.KEYCODE_BACK)
+                ? new int[]{0, KeyEvent.KEYCODE_BACK}
+                : new int[]{0, KeyEvent.KEYCODE_BACK, key};
+        int i = 0;
+        for (int j = 0; j < options.length; j++) if (options[j] == key) i = j;
+        Prefs.setShortcutKey(this, options[wrap(i + dir, options.length)]);
+    }
+
+    /**
+     * While picking a shortcut, a button only counts once it has been HELD (~0.6 s).
+     * That way Back can be chosen too: a quick tap of Back cancels instead.
+     */
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         int code = e.getKeyCode();
-        if (e.getAction() == KeyEvent.ACTION_UP && code == swallowUp) { swallowUp = -1; return true; }
+        if (code == swallowUp) {                     // rest of the hold that picked the shortcut
+            if (e.getAction() == KeyEvent.ACTION_UP) swallowUp = -1;
+            return true;
+        }
         if (!learning) return super.dispatchKeyEvent(e);
-        if (e.getAction() != KeyEvent.ACTION_DOWN || e.getRepeatCount() > 0) return true;
 
-        swallowUp = code;
+        if (e.getAction() == KeyEvent.ACTION_DOWN) {
+            if (e.getRepeatCount() > 0 && e.getEventTime() - e.getDownTime() >= 600) {
+                if (reserved(code)) {
+                    hint.setText("That button is needed to move around. Hold a different one, or tap Back to cancel.");
+                } else {
+                    Prefs.setShortcutKey(this, code);
+                    learning = false;
+                    swallowUp = code;
+                    hint.setText(rows[SHORTCUT].help);
+                    refresh();
+                }
+            }
+            return true;
+        }
+        // Released too soon.
         if (code == KeyEvent.KEYCODE_BACK) {
             learning = false;
-        } else if (reserved(code)) {
-            hint.setText("That button is needed to move around. Try a different one, or press Back to cancel.");
-            return true;
+            hint.setText(rows[SHORTCUT].help);
+            refresh();
         } else {
-            Prefs.setShortcutKey(this, code);
-            learning = false;
+            hint.setText("Keep holding it a little longer, about one second.");
         }
-        hint.setText(rows[SHORTCUT].help);
-        refresh();
         return true;
     }
 
@@ -239,7 +274,7 @@ public class MainActivity extends Activity {
             case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_DPAD_DOWN:
             case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_DPAD_RIGHT:
             case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER:
-            case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_HOME: case KeyEvent.KEYCODE_POWER:
+            case KeyEvent.KEYCODE_HOME: case KeyEvent.KEYCODE_POWER:
             case KeyEvent.KEYCODE_VOLUME_UP: case KeyEvent.KEYCODE_VOLUME_DOWN:
                 return true;
             default:
@@ -324,6 +359,11 @@ public class MainActivity extends Activity {
 
     private static ColorStateList colors(int focused, int normal) {
         return new ColorStateList(new int[][]{{android.R.attr.state_focused}, {}}, new int[]{focused, normal});
+    }
+
+    private String versionName() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (Exception e) { return "?"; }
     }
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }

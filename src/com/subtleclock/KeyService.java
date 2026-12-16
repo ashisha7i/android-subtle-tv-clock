@@ -12,6 +12,7 @@ import android.view.accessibility.AccessibilityEvent;
 public class KeyService extends AccessibilityService {
     private static final long HOLD_MS = 700;
     private boolean fired;
+    private long armedDownTime = -1;   // only act on holds whose first press we saw
 
     @Override
     protected boolean onKeyEvent(KeyEvent e) {
@@ -21,8 +22,10 @@ public class KeyService extends AccessibilityService {
         if (e.getAction() == KeyEvent.ACTION_DOWN) {
             if (e.getRepeatCount() == 0) {
                 fired = false;
+                armedDownTime = e.getDownTime();
                 return false;                       // let the app see a normal press
             }
+            if (e.getDownTime() != armedDownTime) return false;
             if (!fired && e.getEventTime() - e.getDownTime() >= HOLD_MS) {
                 fired = true;
                 ClockService.toggle(this);
