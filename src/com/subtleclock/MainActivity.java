@@ -40,16 +40,15 @@ public class MainActivity extends Activity {
         status.setPadding(0, dp(12), 0, dp(24));
         root.addView(status);
 
-        grant = button(root, v -> requestOverlay());
-        toggle = button(root, v -> {
-            boolean on = !Prefs.enabled(this);
-            Prefs.setEnabled(this, on);
-            if (on) ClockService.start(this); else ClockService.stop(this);
-            refresh();
-        });
-        corner = button(root, v -> { Prefs.setCorner(this, (Prefs.corner(this) + 1) % Prefs.CORNERS.length); restyle(); });
-        size = button(root, v -> { Prefs.setSize(this, (Prefs.size(this) + 1) % Prefs.SIZES_SP.length); restyle(); });
-        opacity = button(root, v -> { Prefs.setOpacity(this, (Prefs.opacity(this) + 1) % Prefs.OPACITY_PCT.length); restyle(); });
+        // Plain listener instead of lambdas: android.jar can't compile Java 8 lambdas with javac directly.
+        android.view.View.OnClickListener click = new android.view.View.OnClickListener() {
+            @Override public void onClick(android.view.View v) { onButton(v); }
+        };
+        grant = button(root, click);
+        toggle = button(root, click);
+        corner = button(root, click);
+        size = button(root, click);
+        opacity = button(root, click);
 
         setContentView(root);
     }
@@ -59,6 +58,26 @@ public class MainActivity extends Activity {
         super.onResume();
         ClockService.start(this);
         refresh();
+    }
+
+    private void onButton(android.view.View v) {
+        if (v == grant) {
+            requestOverlay();
+        } else if (v == toggle) {
+            boolean on = !Prefs.enabled(this);
+            Prefs.setEnabled(this, on);
+            if (on) ClockService.start(this); else ClockService.stop(this);
+            refresh();
+        } else if (v == corner) {
+            Prefs.setCorner(this, (Prefs.corner(this) + 1) % Prefs.CORNERS.length);
+            restyle();
+        } else if (v == size) {
+            Prefs.setSize(this, (Prefs.size(this) + 1) % Prefs.SIZES_SP.length);
+            restyle();
+        } else if (v == opacity) {
+            Prefs.setOpacity(this, (Prefs.opacity(this) + 1) % Prefs.OPACITY_PCT.length);
+            restyle();
+        }
     }
 
     private void restyle() { ClockService.start(this); refresh(); }
