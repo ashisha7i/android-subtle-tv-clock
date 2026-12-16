@@ -26,10 +26,10 @@ import android.widget.TextView;
  */
 public class MainActivity extends Activity {
     private static final int GRANT = 0, SHOW = 1, POSITION = 2, SIZE = 3, OPACITY = 4,
-            SHORTCUT = 5, ACCESS = 6, CLEAR = 7, COUNT = 8;
+            SHORTCUT = 5, ACCESS = 6, CLEAR = 7, PHONE = 8, COUNT = 9;
 
     private final Row[] rows = new Row[COUNT];
-    private TextView status, hint;
+    private TextView status, hint, phoneUrl;
     private boolean learning;
     private int swallowUp = -1;
 
@@ -86,8 +86,15 @@ public class MainActivity extends Activity {
         left.addView(title);
         status = text("", 16, false);
         status.setTextColor(Color.rgb(150, 200, 255));
-        status.setPadding(0, dp(10), 0, dp(24));
+        status.setPadding(0, dp(10), 0, dp(16));
         left.addView(status);
+        phoneUrl = text("", 15, false);
+        phoneUrl.setTextColor(Color.WHITE);
+        phoneUrl.setBackground(rounded(Color.rgb(30, 30, 36)));
+        phoneUrl.setPadding(dp(14), dp(10), dp(14), dp(10));
+        LinearLayout.LayoutParams up = new LinearLayout.LayoutParams(-2, -2);
+        up.bottomMargin = dp(16);
+        left.addView(phoneUrl, up);
         hint = text("", 16, false);
         hint.setTextColor(Color.rgb(175, 175, 182));
         hint.setLineSpacing(0, 1.2f);
@@ -113,6 +120,7 @@ public class MainActivity extends Activity {
         rows[SHORTCUT] = new Row(SHORTCUT, "Remote shortcut", "Hold a remote button for about a second, in any app, to show or hide the clock. A quick press still does what it normally does.\n\n◀ ▶ switches between \"Hold Back\" and off. Press OK to choose a different button.");
         rows[ACCESS] = new Row(ACCESS, "Turn on shortcut", "Android needs you to allow the shortcut once. Press OK, open \"Subtle Clock remote shortcut\" and switch it on.\n\nIf it's greyed out, run this from a computer:\nadb shell settings put secure enabled_accessibility_services com.subtleclock/.KeyService");
         rows[CLEAR] = new Row(CLEAR, "Remove shortcut", "Stop using a remote button for the clock.");
+        rows[PHONE] = new Row(PHONE, "Phone control", "Change these settings from a phone or computer on the same Wi-Fi: open the address shown on the left in its web browser.\n\nTurn this off if you don't want anyone on your Wi-Fi to change the clock.");
 
         for (int i = 0; i < COUNT; i++) {
             final Row r = rows[i];
@@ -173,6 +181,7 @@ public class MainActivity extends Activity {
             case SIZE:     Prefs.setSize(this, wrap(Prefs.size(this) + dir, Prefs.SIZES_SP.length)); ClockService.start(this); break;
             case OPACITY:  Prefs.setOpacity(this, wrap(Prefs.opacity(this) + dir, Prefs.OPACITY_PCT.length)); ClockService.start(this); break;
             case SHORTCUT: if (ok) startLearning(); else cycleShortcut(dir); break;
+            case PHONE:    Prefs.setPhone(this, !Prefs.phone(this)); break;
             case CLEAR:
                 if (ok) { Prefs.setShortcutKey(this, 0); rows[SHORTCUT].view.requestFocus(); }
                 break;
@@ -187,7 +196,7 @@ public class MainActivity extends Activity {
         boolean shortcutOn = shortcutServiceOn();
 
         show(GRANT, !allowed);
-        for (int id : new int[]{SHOW, POSITION, SIZE, OPACITY, SHORTCUT}) show(id, allowed);
+        for (int id : new int[]{SHOW, POSITION, SIZE, OPACITY, SHORTCUT, PHONE}) show(id, allowed);
         show(ACCESS, allowed && key != 0 && !shortcutOn);
         show(CLEAR, allowed && key != 0 && !learning);
 
@@ -195,6 +204,15 @@ public class MainActivity extends Activity {
         rows[ACCESS].value.setText("Open  ›");
         rows[CLEAR].value.setText("Remove");
         rows[SHOW].value.setText(Prefs.enabled(this) ? "‹  On  ›" : "‹  Off  ›");
+        rows[PHONE].value.setText(Prefs.phone(this) ? "‹  On  ›" : "‹  Off  ›");
+        String url = WebServer.url();
+        if (allowed && Prefs.phone(this)) {
+            phoneUrl.setVisibility(View.VISIBLE);
+            phoneUrl.setText(url != null ? "📱  On your phone, open:\n" + url
+                                         : "📱  Phone control: connect the TV to Wi-Fi first");
+        } else {
+            phoneUrl.setVisibility(View.GONE);
+        }
         rows[POSITION].value.setText("‹  " + Prefs.CORNERS[Prefs.corner(this)] + "  ›");
         rows[SIZE].value.setText("‹  " + Prefs.SIZE_NAMES[Prefs.size(this)] + "  ›");
         rows[OPACITY].value.setText("‹  " + Prefs.OPACITY_PCT[Prefs.opacity(this)] + "%  ›");

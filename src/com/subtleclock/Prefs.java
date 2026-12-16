@@ -24,6 +24,10 @@ final class Prefs {
     static void setSize(Context c, int v)        { sp(c).edit().putInt("size", v).apply(); }
     static void setOpacity(Context c, int v)     { sp(c).edit().putInt("opacity", v).apply(); }
 
+    /** Whether phones on the same Wi-Fi may change settings via the built-in web page. */
+    static boolean phone(Context c)              { return sp(c).getBoolean("phone", true); }
+    static void setPhone(Context c, boolean v)   { sp(c).edit().putBoolean("phone", v).apply(); }
+
     /** Remote key code that toggles the clock when held; 0 = no shortcut. */
     static int shortcutKey(Context c)            { return sp(c).getInt("shortcutKey", 0); }
     static void setShortcutKey(Context c, int v) { sp(c).edit().putInt("shortcutKey", v).apply(); }

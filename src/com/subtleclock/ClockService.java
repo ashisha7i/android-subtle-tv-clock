@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
@@ -18,38 +19,48 @@ import android.provider.Settings;
 import android.text.format.DateFormat;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.View;
 import android.view.WindowManager;
 import android.widget.TextView;
 
 import java.util.Date;
 
-/** Draws a tiny, non-interactive clock on top of everything. */
+/**
+ * Draws a tiny, non-interactive clock on top of everything, and hosts the phone
+ * settings page. The service keeps running while the clock is hidden, so the
+ * phone page and remote shortcut can always bring it back.
+ */
 public class ClockService extends Service {
     private static final String CHANNEL = "clock";
     private WindowManager wm;
     private TextView clock;
     private WindowManager.LayoutParams lp;
+    private WebServer web;
     private int baseX, baseY, tick;
 
     private final BroadcastReceiver timeReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { update(); }
     };
 
+    /** Any settings change (TV screen, phone page, remote shortcut) is applied live. */
+    private final SharedPreferences.OnSharedPreferenceChangeListener prefsChanged =
+            new SharedPreferences.OnSharedPreferenceChangeListener() {
+                @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) {
+                    if ("phone".equals(key)) syncWebServer();
+                    else restyle();
+                }
+            };
+
     static void start(Context c) {
-        if (!Settings.canDrawOverlays(c) || !Prefs.enabled(c)) return;
+        if (!Settings.canDrawOverlays(c)) return;
         Intent i = new Intent(c, ClockService.class);
         if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
     }
 
-    static void stop(Context c) {
-        c.stopService(new Intent(c, ClockService.class));
-    }
-
-    /** Flip the clock on/off (used by the remote shortcut and the settings screen). */
+    /** Flip the clock on/off (used by the remote shortcut, the tile and the settings screen). */
     static void toggle(Context c) {
-        boolean on = !Prefs.enabled(c);
-        Prefs.setEnabled(c, on);
-        if (on) start(c); else stop(c);
+        Prefs.setEnabled(c, !Prefs.enabled(c));
+        start(c);   // make sure the service is running; it picks up the change itself
     }
 
     @Override public IBinder onBind(Intent intent) { return null; }
@@ -82,13 +93,30 @@ public class ClockService extends Service {
         f.addAction(Intent.ACTION_TIME_CHANGED);
         f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         registerReceiver(timeReceiver, f);
+        Prefs.listen(this, prefsChanged);
+        syncWebServer();
         update();
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (clock != null) { applyStyle(); wm.updateViewLayout(clock, lp); update(); }
+        restyle();
         return START_STICKY;
+    }
+
+    private void restyle() {
+        if (clock == null) return;
+        applyStyle();
+        update();
+    }
+
+    private void syncWebServer() {
+        if (Prefs.phone(this)) {
+            if (web == null) { web = new WebServer(getApplicationContext()); web.start(); }
+        } else if (web != null) {
+            web.stop();
+            web = null;
+        }
     }
 
     private void applyStyle() {
@@ -97,6 +125,7 @@ public class ClockService extends Service {
         int alpha = Prefs.OPACITY_PCT[Prefs.opacity(this)] * 255 / 100;
         clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
         clock.setTextColor(Color.argb(alpha, 255, 255, 255));
+        clock.setVisibility(Prefs.enabled(this) ? View.VISIBLE : View.GONE);
 
         int g;
         switch (corner) {
@@ -110,8 +139,6 @@ public class ClockService extends Service {
         float d = getResources().getDisplayMetrics().density;
         baseX = Math.round(32 * d);
         baseY = Math.round(20 * d);
-        lp.x = baseX;
-        lp.y = baseY;
     }
 
     private void update() {
@@ -133,7 +160,7 @@ public class ClockService extends Service {
                 CHANNEL, "Clock overlay", NotificationManager.IMPORTANCE_MIN));
         Notification n = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.icon)
-                .setContentTitle("Subtle Clock is showing")
+                .setContentTitle("Subtle Clock is running")
                 .setOngoing(true)
                 .build();
         if (Build.VERSION.SDK_INT >= 34) {
@@ -145,6 +172,8 @@ public class ClockService extends Service {
 
     @Override
     public void onDestroy() {
+        Prefs.unlisten(this, prefsChanged);
+        if (web != null) { web.stop(); web = null; }
         if (clock != null) {
             try { unregisterReceiver(timeReceiver); } catch (IllegalArgumentException ignored) {}
             try { wm.removeView(clock); } catch (IllegalArgumentException ignored) {}
