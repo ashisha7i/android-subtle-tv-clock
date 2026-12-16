@@ -24,5 +24,16 @@ final class Prefs {
     static void setSize(Context c, int v)        { sp(c).edit().putInt("size", v).apply(); }
     static void setOpacity(Context c, int v)     { sp(c).edit().putInt("opacity", v).apply(); }
 
+    /** Remote key code that toggles the clock when held; 0 = no shortcut. */
+    static int shortcutKey(Context c)            { return sp(c).getInt("shortcutKey", 0); }
+    static void setShortcutKey(Context c, int v) { sp(c).edit().putInt("shortcutKey", v).apply(); }
+
+    static void listen(Context c, SharedPreferences.OnSharedPreferenceChangeListener l) {
+        sp(c).registerOnSharedPreferenceChangeListener(l);
+    }
+    static void unlisten(Context c, SharedPreferences.OnSharedPreferenceChangeListener l) {
+        sp(c).unregisterOnSharedPreferenceChangeListener(l);
+    }
+
     private Prefs() {}
 }

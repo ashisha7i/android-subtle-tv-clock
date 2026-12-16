@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_label">Subtle Clock remote shortcut</string>
+    <string name="shortcut_description">Lets you show or hide the Subtle Clock by holding a button on your remote. It only looks at the one button you chose and reads nothing else on screen.</string>
+</resources>

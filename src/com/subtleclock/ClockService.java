@@ -45,6 +45,13 @@ public class ClockService extends Service {
         c.stopService(new Intent(c, ClockService.class));
     }
 
+    /** Flip the clock on/off (used by the remote shortcut and the settings screen). */
+    static void toggle(Context c) {
+        boolean on = !Prefs.enabled(c);
+        Prefs.setEnabled(c, on);
+        if (on) start(c); else stop(c);
+    }
+
     @Override public IBinder onBind(Intent intent) { return null; }
 
     @Override
