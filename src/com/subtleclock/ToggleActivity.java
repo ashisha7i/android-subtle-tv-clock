@@ -17,8 +17,9 @@ public class ToggleActivity extends Activity {
         if (!Settings.canDrawOverlays(this)) {
             startActivity(new Intent(this, MainActivity.class));
         } else {
-            ClockService.toggle(this);
-            Toast.makeText(getApplicationContext(), Prefs.enabled(this) ? "Clock on" : "Clock off", Toast.LENGTH_SHORT).show();
+            boolean stoppedAlarm = ClockService.shortcut(this);
+            String msg = stoppedAlarm ? "Alarm stopped" : Prefs.enabled(this) ? "Clock on" : "Clock off";
+            Toast.makeText(getApplicationContext(), msg, Toast.LENGTH_SHORT).show();
         }
         finish();
     }

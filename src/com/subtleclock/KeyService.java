@@ -9,7 +9,8 @@ import android.view.accessibility.AccessibilityEvent;
 
 /**
  * Watches remote presses in every app. Holding the chosen shortcut button
- * for about a second shows or hides the clock. Short presses pass straight
+ * for about a second stops the alarm if it is going off, and otherwise shows
+ * or hides the clock. Short presses pass straight
  * through to whatever app is on screen.
  *
  * Holds are detected with a timer, not with key auto-repeat: Android creates
@@ -28,8 +29,8 @@ public class KeyService extends AccessibilityService {
         @Override public void run() {
             if (held && !fired) {
                 fired = true;
-                Log.d(TAG, "Shortcut held, toggling clock");
-                ClockService.toggle(KeyService.this);
+                Log.d(TAG, "Shortcut held");
+                ClockService.shortcut(KeyService.this);
             }
         }
     };

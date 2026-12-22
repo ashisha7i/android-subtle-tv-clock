@@ -24,6 +24,18 @@ final class Prefs {
     static void setSize(Context c, int v)        { sp(c).edit().putInt("size", v).apply(); }
     static void setOpacity(Context c, int v)     { sp(c).edit().putInt("opacity", v).apply(); }
 
+    /** The alarm: mode (see Alarm), time of day, optional message, and the next moment it is due. */
+    static int alarmMode(Context c)              { return sp(c).getInt("alarmMode", Alarm.OFF); }
+    static int alarmHour(Context c)              { return sp(c).getInt("alarmHour", 7); }
+    static int alarmMinute(Context c)            { return sp(c).getInt("alarmMinute", 0); }
+    static String alarmMessage(Context c)        { return sp(c).getString("alarmMessage", ""); }
+    static long alarmAt(Context c)               { return sp(c).getLong("alarmAt", 0); }
+    static void setAlarmMode(Context c, int v)   { sp(c).edit().putInt("alarmMode", v).apply(); }
+    static void setAlarmHour(Context c, int v)   { sp(c).edit().putInt("alarmHour", v).apply(); }
+    static void setAlarmMinute(Context c, int v) { sp(c).edit().putInt("alarmMinute", v).apply(); }
+    static void setAlarmMessage(Context c, String v) { sp(c).edit().putString("alarmMessage", v).apply(); }
+    static void setAlarmAt(Context c, long v)    { sp(c).edit().putLong("alarmAt", v).apply(); }
+
     /** Remote key code that toggles the clock when held; 0 = no shortcut. */
     static int shortcutKey(Context c)            { return sp(c).getInt("shortcutKey", 0); }
     static void setShortcutKey(Context c, int v) { sp(c).edit().putInt("shortcutKey", v).apply(); }

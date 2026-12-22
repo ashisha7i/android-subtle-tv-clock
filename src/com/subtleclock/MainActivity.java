@@ -1,7 +1,9 @@
 package com.subtleclock;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
@@ -12,9 +14,15 @@ import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.text.TextUtils;
+import android.text.format.DateFormat;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -26,7 +34,8 @@ import android.widget.TextView;
  */
 public class MainActivity extends Activity {
     private static final int GRANT = 0, SHOW = 1, POSITION = 2, SIZE = 3, OPACITY = 4,
-            SHORTCUT = 5, ACCESS = 6, CLEAR = 7, COUNT = 8;
+            ALARM = 5, HOUR = 6, MINUTE = 7, MESSAGE = 8, PREVIEW = 9,
+            SHORTCUT = 10, ACCESS = 11, CLEAR = 12, COUNT = 13;
 
     private final Row[] rows = new Row[COUNT];
     private TextView status, hint;
@@ -61,6 +70,9 @@ public class MainActivity extends Activity {
             value.setTextColor(colors(Color.rgb(20, 20, 24), Color.WHITE));
             value.setGravity(Gravity.END);
             view.addView(label, new LinearLayout.LayoutParams(0, -2, 1f));
+            value.setSingleLine(true);                 // a long alarm message is cut off with "…"
+            value.setEllipsize(TextUtils.TruncateAt.END);
+            value.setMaxWidth(dp(240));
             view.addView(value, new LinearLayout.LayoutParams(-2, -2));
         }
     }
@@ -110,7 +122,12 @@ public class MainActivity extends Activity {
         rows[POSITION] = new Row(POSITION, "Position", "Which corner of the screen the clock sits in. Watch it move as you change this.");
         rows[SIZE] = new Row(SIZE, "Size", "How big the clock text is.");
         rows[OPACITY] = new Row(OPACITY, "Brightness", "How see-through the clock is. Lower is subtler.");
-        rows[SHORTCUT] = new Row(SHORTCUT, "Remote shortcut", "Hold a remote button for about a second, in any app, to show or hide the clock. A quick press still does what it normally does.\n\n◀ ▶ switches between \"Hold Back\" and off. Press OK to choose a different button.");
+        rows[ALARM] = new Row(ALARM, "Alarm", "At the set time the clock grows and pulses amber, even if it is hidden. There is no sound.\n\nStop it by holding your shortcut button, or with the \"Clock on/off\" app. It stops by itself after 5 minutes.");
+        rows[HOUR] = new Row(HOUR, "Alarm hour", "The hour the alarm goes off. Hold ◀ or ▶ to move faster.");
+        rows[MINUTE] = new Row(MINUTE, "Alarm minute", "The minute the alarm goes off. Hold ◀ or ▶ to move faster.");
+        rows[MESSAGE] = new Row(MESSAGE, "Alarm message", "Optional. Shown below the time when the alarm goes off. Press OK to type it.");
+        rows[PREVIEW] = new Row(PREVIEW, "Try the alarm", "Press OK to see what the alarm looks like now. Press OK again, or hold your shortcut button, to stop it.");
+        rows[SHORTCUT] = new Row(SHORTCUT, "Remote shortcut", "Hold a remote button for about a second, in any app, to show or hide the clock. If the alarm is going off, it stops the alarm instead. A quick press still does what it normally does.\n\n◀ ▶ switches between \"Hold Back\" and off. Press OK to choose a different button.");
         rows[ACCESS] = new Row(ACCESS, "Turn on shortcut", "Android needs you to allow the shortcut once. Press OK, open \"Subtle Clock remote shortcut\" and switch it on.\n\nIf it's greyed out, run this from a computer:\nadb shell settings put secure enabled_accessibility_services com.subtleclock/.KeyService");
         rows[CLEAR] = new Row(CLEAR, "Remove shortcut", "Stop using a remote button for the clock.");
 
@@ -154,6 +171,7 @@ public class MainActivity extends Activity {
         super.onResume();
         Prefs.listen(this, prefsChanged);
         ClockService.start(this);
+        Alarm.sync(this);
         refresh();
     }
 
@@ -172,6 +190,15 @@ public class MainActivity extends Activity {
             case POSITION: Prefs.setCorner(this, wrap(Prefs.corner(this) + dir, Prefs.CORNERS.length)); ClockService.start(this); break;
             case SIZE:     Prefs.setSize(this, wrap(Prefs.size(this) + dir, Prefs.SIZES_SP.length)); ClockService.start(this); break;
             case OPACITY:  Prefs.setOpacity(this, wrap(Prefs.opacity(this) + dir, Prefs.OPACITY_PCT.length)); ClockService.start(this); break;
+            case ALARM:    Prefs.setAlarmMode(this, wrap(Prefs.alarmMode(this) + dir, Alarm.MODES.length)); Alarm.reset(this);
+                if (Prefs.alarmMode(this) == Alarm.OFF && ClockService.isRinging()) ClockService.shortcut(this);
+                break;
+            case HOUR:     Prefs.setAlarmHour(this, wrap(Prefs.alarmHour(this) + dir, 24)); Alarm.reset(this); break;
+            case MINUTE:   Prefs.setAlarmMinute(this, wrap(Prefs.alarmMinute(this) + dir, 60)); Alarm.reset(this); break;
+            case MESSAGE:  if (ok) editMessage(); break;
+            case PREVIEW:
+                if (ok) { if (ClockService.isRinging()) ClockService.shortcut(this); else ClockService.ring(this); }
+                break;
             case SHORTCUT: if (ok) startLearning(); else cycleShortcut(dir); break;
             case CLEAR:
                 if (ok) { Prefs.setShortcutKey(this, 0); rows[SHORTCUT].view.requestFocus(); }
@@ -187,7 +214,9 @@ public class MainActivity extends Activity {
         boolean shortcutOn = shortcutServiceOn();
 
         show(GRANT, !allowed);
-        for (int id : new int[]{SHOW, POSITION, SIZE, OPACITY, SHORTCUT}) show(id, allowed);
+        for (int id : new int[]{SHOW, POSITION, SIZE, OPACITY, ALARM, SHORTCUT}) show(id, allowed);
+        boolean alarmOn = Prefs.alarmMode(this) != Alarm.OFF;
+        for (int id : new int[]{HOUR, MINUTE, MESSAGE, PREVIEW}) show(id, allowed && alarmOn);
         show(ACCESS, allowed && key != 0 && !shortcutOn);
         show(CLEAR, allowed && key != 0 && !learning);
 
@@ -198,6 +227,16 @@ public class MainActivity extends Activity {
         rows[POSITION].value.setText("‹  " + Prefs.CORNERS[Prefs.corner(this)] + "  ›");
         rows[SIZE].value.setText("‹  " + Prefs.SIZE_NAMES[Prefs.size(this)] + "  ›");
         rows[OPACITY].value.setText("‹  " + Prefs.OPACITY_PCT[Prefs.opacity(this)] + "%  ›");
+        int hour = Prefs.alarmHour(this);
+        String hourText = DateFormat.is24HourFormat(this) ? String.valueOf(hour)
+                : (hour % 12 == 0 ? 12 : hour % 12) + (hour < 12 ? " AM" : " PM");
+        int minute = Prefs.alarmMinute(this);
+        String msg = Prefs.alarmMessage(this);
+        rows[ALARM].value.setText("‹  " + Alarm.MODES[Prefs.alarmMode(this)] + "  ›");
+        rows[HOUR].value.setText("‹  " + hourText + "  ›");
+        rows[MINUTE].value.setText("‹  " + (minute < 10 ? "0" : "") + minute + "  ›");
+        rows[MESSAGE].value.setText(msg.isEmpty() ? "None  ›" : msg + "  ›");
+        rows[PREVIEW].value.setText("Start / stop");
         rows[SHORTCUT].value.setText(learning ? "Hold a button…"
                 : key == 0 ? "‹  Off  ›" : "‹  Hold " + keyName(key) + "  ›");
 
@@ -207,8 +246,47 @@ public class MainActivity extends Activity {
         else if (key != 0) status.setText("Hold " + keyName(key) + " in any app to show or hide the clock.");
         else status.setText(Prefs.enabled(this) ? "The clock is on. Press Back; it keeps running." : "The clock is off.");
 
+        if (allowed && alarmOn && !learning) status.append("\nAlarm: " + Alarm.nextText(this));
+
         View f = getCurrentFocus();
         if (f == null || f.getVisibility() != View.VISIBLE) firstVisible().view.requestFocus();
+    }
+
+    // ---- Alarm message ----
+
+    private void editMessage() {
+        final EditText input = new EditText(this);
+        input.setText(Prefs.alarmMessage(this));
+        input.setSelection(input.length());
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        input.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Alarm message (optional)")
+                .setView(input)
+                .setPositiveButton("Save", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) { saveMessage(input); }
+                })
+                .setNeutralButton("Remove message", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) { Prefs.setAlarmMessage(MainActivity.this, ""); }
+                })
+                .setNegativeButton("Cancel", null)
+                .create();
+        input.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override public boolean onEditorAction(TextView v, int action, KeyEvent e) {
+                if (action != EditorInfo.IME_ACTION_DONE) return false;
+                saveMessage(input);
+                dialog.dismiss();
+                return true;
+            }
+        });
+        dialog.show();
+    }
+
+    private void saveMessage(EditText input) {
+        Prefs.setAlarmMessage(this, input.getText().toString().trim());
+        if (ClockService.isRinging()) ClockService.ring(this);     // show the new text right away
     }
 
     // ---- Remote shortcut picking ----
